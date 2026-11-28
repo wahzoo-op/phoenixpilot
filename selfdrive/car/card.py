@@ -39,7 +39,17 @@ def obd_callback(params: Params) -> ObdCallback:
       cloudlog.warning(f"Setting OBD multiplexing to {obd_multiplexing}")
       params.remove("ObdMultiplexingChanged")
       params.put_bool("ObdMultiplexingEnabled", obd_multiplexing)
-      params.get_bool("ObdMultiplexingChanged", block=True)
+      deadline = time.monotonic() + 5.0
+      while not params.get_bool("ObdMultiplexingChanged"):
+        if time.monotonic() > deadline:
+          cloudlog.error("OBD multiplexing ACK timeout, retrying with toggle")
+          params.remove("ObdMultiplexingChanged")
+          params.put_bool("ObdMultiplexingEnabled", not obd_multiplexing)
+          time.sleep(0.2)
+          params.remove("ObdMultiplexingChanged")
+          params.put_bool("ObdMultiplexingEnabled", obd_multiplexing)
+          deadline = time.monotonic() + 5.0
+        time.sleep(0.1)
       cloudlog.warning("OBD multiplexing set successfully")
   return set_obd_multiplexing
 
